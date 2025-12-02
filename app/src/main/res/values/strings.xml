@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">EmojiKey</string>
+    <string name="hint_site_url">Введите URL сайта</string>
+    <string name="hint_master_key">Введите Мастер-ключ</string>
+    <string name="button_generate">Сгенерировать эмодзи и хеш</string>
+    <string name="button_copy_emoji">Копировать эмодзи</string>
+    <string name="button_copy_hash">Копировать хеш</string>
+    <string name="emoji_label">Эмодзи: (после генерации)</string>
+    <string name="hash_label">Хеш: (после сохранения)</string>
+    <string name="title_activity_login">LoginActivity</string>
+    <string name="prompt_email">Email</string>
+    <string name="prompt_password">Password</string>
+    <string name="action_sign_in">Sign in or register</string>
+    <string name="action_sign_in_short">Sign in</string>
+    <string name="welcome">"Добро пожаловать!"</string>
+    <string name="invalid_username">Недействительное имя пользователя</string>
+    <string name="login_failed">"Ошибка авторзации"</string>
+    <string name="pass_error_length">Пароль должен быть не менее 16 символов</string>
+    <string name="pass_error_upper">Добавьте хотя бы одну заглавную букву</string>
+    <string name="pass_error_lower">Добавьте хотя бы одну строчную букву</string>
+    <string name="pass_error_digit">Добавьте хотя бы одну цифру</string>
+    <string name="pass_error_special">Добавьте хотя бы один специальный символ</string>
+    <string name="prompt_username">Username</string>
+
+
+
+</resources>
+
