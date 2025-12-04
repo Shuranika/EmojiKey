@@ -14,6 +14,11 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.Toast
 import com.example.emojikey.databinding.ActivityLoginBinding
+import androidx.biometric.BiometricPrompt.PromptInfo
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.biometric.BiometricManager
+
 
 import com.example.emojikey.R
 
@@ -22,6 +27,9 @@ class LoginActivity : AppCompatActivity() {
 
     private lateinit var loginViewModel: LoginViewModel
     private lateinit var binding: ActivityLoginBinding
+
+    private var isHaveBiometric: Boolean = false
+    private lateinit var biometricPrompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,10 +46,14 @@ class LoginActivity : AppCompatActivity() {
             .get(LoginViewModel::class.java)
 
 
+        checkBiometricInDevice()
+        if (isHaveBiometric) {
+            initializeBiometricPrompt()
+        }
+        // -------------------------------
         loginViewModel.loginFormState.observe(this@LoginActivity, Observer {
             val loginState = it ?: return@Observer
 
-            // disable login button unless both username / password is valid
             login.isEnabled = loginState.isDataValid
 
             if (loginState.usernameError != null) {
@@ -55,17 +67,23 @@ class LoginActivity : AppCompatActivity() {
         loginViewModel.loginResult.observe(this@LoginActivity, Observer {
             val loginResult = it ?: return@Observer
 
-            loading.visibility = View.GONE
+            binding.loading.visibility = View.GONE
+
             if (loginResult.error != null) {
                 showLoginFailed(loginResult.error)
             }
             if (loginResult.success != null) {
-                updateUiWithUser(loginResult.success)
-            }
-            setResult(Activity.RESULT_OK)
 
-            //Complete and destroy login activity once successful
-            finish()
+                if (isHaveBiometric) {
+                    binding.loading.visibility = View.VISIBLE
+                    biometricPrompt.authenticate(createBiometricPromptInfo())
+                } else {
+
+                    updateUiWithUser(loginResult.success)
+                    setResult(Activity.RESULT_OK)
+                    finish() // Завершаем Activity
+                }
+            }
         })
 
         username.afterTextChanged {
@@ -101,31 +119,92 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateUiWithUser(model: LoggedInUserView) {
-        val displayName = binding.username.text.toString()
-        Toast.makeText(
-            applicationContext,
-            "Добро пожаловать, $displayName!",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
     private fun showLoginFailed(@StringRes errorString: Int) {
         Toast.makeText(applicationContext, errorString, Toast.LENGTH_SHORT).show()
     }
+
+private fun updateUiWithUser(model: LoggedInUserView) {
+
+    val displayName = model.displayName
+
+    Toast.makeText(
+        applicationContext,
+        "Добро пожаловать, $displayName!",
+        Toast.LENGTH_LONG
+    ).show()
 }
 
-/**
- * Extension function to simplify setting an afterTextChanged action to EditText components.
- */
-fun EditText.afterTextChanged(afterTextChanged: (String) -> Unit) {
-    this.addTextChangedListener(object : TextWatcher {
-        override fun afterTextChanged(editable: Editable?) {
-            afterTextChanged.invoke(editable.toString())
+
+    fun EditText.afterTextChanged(afterTextChanged: (String) -> Unit) {
+        this.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(editable: Editable?) {
+                afterTextChanged.invoke(editable.toString())
+            }
+
+            override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
+
+            override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
+        })
+    }
+    private fun createBiometricPromptInfo(): PromptInfo {
+        return PromptInfo.Builder()
+            .setTitle("Авторизация по биометрии")
+            .setSubtitle("Подтвердите вход с помощью биометрии")
+            .setNegativeButtonText("Отмена")
+            .build()
+    }
+
+    private fun initializeBiometricPrompt() {
+        val executor = ContextCompat.getMainExecutor(this)
+
+        biometricPrompt = BiometricPrompt(
+            this@LoginActivity,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    updateUiWithUser(LoggedInUserView(displayName = binding.username.text.toString()))
+                    setResult(Activity.RESULT_OK)
+                    finish()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    showLoginFailed(R.string.biometric_auth_cancelled)
+                    binding.loading.visibility = View.GONE
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    // БИОМЕТРИЯ СБОЙ
+                    Toast.makeText(
+                        this@LoginActivity,
+                        "Отпечаток не распознан. Попробуйте снова.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+    }
+
+    private fun checkBiometricInDevice() {
+        val biometricManager = BiometricManager.from(this)
+
+        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+
+            BiometricManager.BIOMETRIC_SUCCESS -> {
+                isHaveBiometric = true
+            }
+
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE,
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                isHaveBiometric = false
+            }
+
+            else -> {
+                isHaveBiometric = false
+            }
         }
-
-        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
-
-        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
-    })
+    }
 }
